@@ -1,8 +1,34 @@
 <div align="center">
 
-# Crucix
+# Crucix — Fork FR
 
-**Your own intelligence terminal. 27 sources. One command. Zero cloud.**
+> **Fork francophone** de [calesthio/Crucix](https://github.com/calesthio/Crucix) avec sources et interface orientées Europe / France.
+
+**Your own intelligence terminal. 32 sources. One command. Zero cloud.**
+
+## Ajouts par rapport à l'upstream
+
+| Fonctionnalité | Détail |
+|---|---|
+| **Sources FR/EU** | `insee.mjs` — chômage & IPCH Eurostat · `cyber.mjs` — Feodo/Ransomware.live/CIRCL/CERT-FR · `bonjourlafuite.mjs` — fuites de données FR |
+| **Marchés Europe** | Panel Macro restructuré : CAC 40, DAX, Euro Stoxx 50, FTSE 100, EUR/USD, EUR/GBP en premier |
+| **Traduction auto** | `lib/translate.mjs` — DeepL (primaire) + Google Translate (fallback) sur les flux news, OSINT Telegram et alertes OMS, avec cache MD5 7 jours |
+| **Authentification** | Login protégé par cookie HMAC-SHA256 signé (opt-in via `AUTH_USERNAME` / `AUTH_PASSWORD` / `SESSION_SECRET`) |
+| **Modales** | Clic sur Fil d'actualités, Flux OSINT, Cyber Threats ou Fuites FR pour vue agrandie scrollable |
+| **Interface** | `CRUCIX_LANG=fr` — glossaire, panneaux et métriques traduits en français |
+| **Nucléaire FR** | Safecast étendu à 18 sites EDF ; filtre de stagnation >180 jours |
+
+### Variables `.env` supplémentaires
+
+```env
+CRUCIX_LANG=fr          # interface en français
+DEEPL_API_KEY=          # clé API DeepL Free (deepl.com/pro#developer)
+AUTH_USERNAME=          # login dashboard (laisser vide = pas d'auth)
+AUTH_PASSWORD=
+SESSION_SECRET=         # node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+---
 
 ## [Visit The Live Site: crucix.live](https://www.crucix.live/)
 

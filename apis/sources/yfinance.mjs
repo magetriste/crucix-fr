@@ -8,11 +8,17 @@ const BASE = 'https://query1.finance.yahoo.com/v8/finance/chart';
 
 // Symbols to track — covers broad market, rates, commodities, crypto, volatility
 const SYMBOLS = {
-  // Indexes / ETFs
+  // Indexes US
   SPY: 'S&P 500',
   QQQ: 'Nasdaq 100',
-  DIA: 'Dow Jones',
-  IWM: 'Russell 2000',
+  // Indexes Europe
+  '^FCHI': 'CAC 40',
+  '^GDAXI': 'DAX',
+  '^STOXX50E': 'Euro Stoxx 50',
+  '^FTSE': 'FTSE 100',
+  // Forex
+  'EURUSD=X': 'EUR/USD',
+  'EURGBP=X': 'EUR/GBP',
   // Rates / Credit
   TLT: '20Y+ Treasury',
   HYG: 'High Yield Corp',
@@ -117,7 +123,9 @@ export async function collect() {
       failed,
       timestamp: new Date().toISOString(),
     },
-    indexes: pickGroup(quotes, ['SPY', 'QQQ', 'DIA', 'IWM']),
+    indexes: pickGroup(quotes, ['SPY', 'QQQ']),
+    europeanIndexes: pickGroup(quotes, ['^FCHI', '^GDAXI', '^STOXX50E', '^FTSE']),
+    forex: pickGroup(quotes, ['EURUSD=X', 'EURGBP=X']),
     rates: pickGroup(quotes, ['TLT', 'HYG', 'LQD']),
     commodities: pickGroup(quotes, ['GC=F', 'SI=F', 'CL=F', 'BZ=F', 'NG=F']),
     crypto: pickGroup(quotes, ['BTC-USD', 'ETH-USD']),

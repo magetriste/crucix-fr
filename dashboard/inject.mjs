@@ -12,6 +12,7 @@ import { exec } from 'child_process';
 import config from '../crucix.config.mjs';
 import { createLLMProvider } from '../lib/llm/index.mjs';
 import { generateLLMIdeas } from '../lib/llm/ideas.mjs';
+import { translateFeed, translateTexts } from '../lib/translate.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -203,6 +204,7 @@ export async function fetchAllNews() {
     ['https://www.thehindu.com/news/national/feeder/default.rss', 'The Hindu'],
     // South America
     ['https://en.mercopress.com/rss/latin-america', 'MercoPress'],
+    ['https://www.mediapart.fr/articles/feed', 'Mediapart'],
   ];
 
   const results = await Promise.allSettled(
@@ -415,9 +417,31 @@ export async function synthesize(data) {
     label: c.label || c.name, note: c.note || '', lat: c.lat || 0, lon: c.lon || 0
   }));
   const nuke = (data.sources.Safecast?.sites || []).map(s => ({
-    site: s.site, anom: s.anomaly || false, cpm: s.avgCPM, n: s.recentReadings || 0
+    site: s.site, anom: s.anomaly || false, cpm: s.avgCPM, n: s.recentReadings || 0,
+    lat: s.lat, lon: s.lon, stale: s.stale || false,
   }));
+  const nukeFrance = {
+    summary: data.sources.Safecast?.france?.summary || null,
+    sites: (data.sources.Safecast?.france?.sites || []).map(s => ({
+      site: s.site, anom: s.anomaly || false, cpm: s.avgCPM, n: s.recentReadings || 0,
+      lat: s.lat, lon: s.lon, stale: s.stale || false, last: s.lastReading,
+    })),
+  };
   const nukeSignals = (data.sources.Safecast?.signals || []).filter(s => s);
+  const cyberRaw = data.sources.Cyber || {};
+  const cyber = {
+    botnets:   cyberRaw.botnets   || { online: 0, families: {}, countries: {} },
+    ransomware: cyberRaw.ransomware || { total: 0, byCountry: {}, byGroup: {}, recent: [] },
+    cves:      cyberRaw.cves      || { list: [], critical: 0 },
+    certfr:    cyberRaw.certfr    || { advisories: [] },
+    signals:   cyberRaw.signals   || [],
+  };
+  const fuitesRaw = data.sources.BonjourLaFuite || {};
+  const fuites = {
+    leaks:   fuitesRaw.leaks   || [],
+    summary: fuitesRaw.summary || { total: 0, confirmed: 0, credible: 0, sensitive: 0 },
+    error:   fuitesRaw.error   || null,
+  };
   const sdrData = data.sources.KiwiSDR || {};
   const sdrNet = sdrData.network || {};
   const sdrConflict = sdrData.conflictZones || {};
@@ -426,15 +450,25 @@ export async function synthesize(data) {
     receivers: (z.receivers || []).slice(0, 5).map(r => ({ name: r.name || '', lat: r.lat || 0, lon: r.lon || 0 }))
   }));
   const tgData = data.sources.Telegram || {};
-  const tgUrgent = (tgData.urgentPosts || []).filter(p => isEnglish(p.text)).map(p => ({
+  const tgUrgentRaw = (tgData.urgentPosts || []).filter(p => isEnglish(p.text)).map(p => ({
     channel: p.channel, text: p.text?.substring(0, 200), views: p.views, date: p.date, urgentFlags: p.urgentFlags || []
   }));
-  const tgTop = (tgData.topPosts || []).filter(p => isEnglish(p.text)).map(p => ({
+  const tgTopRaw = (tgData.topPosts || []).filter(p => isEnglish(p.text)).map(p => ({
     channel: p.channel, text: p.text?.substring(0, 200), views: p.views, date: p.date, urgentFlags: []
   }));
-  const who = (data.sources.WHO?.diseaseOutbreakNews || []).slice(0, 10).map(w => ({
+  const whoRaw = (data.sources.WHO?.diseaseOutbreakNews || []).slice(0, 10).map(w => ({
     title: w.title?.substring(0, 120), date: w.date, summary: w.summary?.substring(0, 150)
   }));
+
+  // Traduction FR : OSINT Telegram + WHO
+  const [tgUrgentTexts, tgTopTexts, whoTitles] = await Promise.all([
+    translateTexts(tgUrgentRaw.map(p => p.text)),
+    translateTexts(tgTopRaw.map(p => p.text)),
+    translateTexts(whoRaw.map(w => w.title)),
+  ]);
+  const tgUrgent = tgUrgentRaw.map((p, i) => ({ ...p, text: tgUrgentTexts[i] }));
+  const tgTop    = tgTopRaw.map((p, i) => ({ ...p, text: tgTopTexts[i] }));
+  const who      = whoRaw.map((w, i) => ({ ...w, title: whoTitles[i] }));
   const fred = (data.sources.FRED?.indicators || []).map(f => ({
     id: f.id, label: f.label, value: f.value, date: f.date,
     recent: f.recent || [],
@@ -449,6 +483,7 @@ export async function synthesize(data) {
     wtiRecent, signals: energyData.signals || []
   };
   const bls = data.sources.BLS?.indicators || [];
+  const insee = data.sources.INSEE?.indicators || [];
   const treasuryData = data.sources.Treasury || {};
   const debtArr = treasuryData.debt || [];
   const treasury = { totalDebt: debtArr[0]?.totalDebt || '0', signals: treasuryData.signals || [] };
@@ -551,6 +586,14 @@ export async function synthesize(data) {
       symbol: q.symbol, name: q.name, price: q.price,
       change: q.change, changePct: q.changePct, history: q.history || []
     })),
+    europeanIndexes: (yfData.europeanIndexes || []).map(q => ({
+      symbol: q.symbol, name: q.name, price: q.price,
+      change: q.change, changePct: q.changePct
+    })),
+    forex: (yfData.forex || []).map(q => ({
+      symbol: q.symbol, name: q.name, price: q.price,
+      change: q.change, changePct: q.changePct
+    })),
     rates: (yfData.rates || []).map(q => ({
       symbol: q.symbol, name: q.name, price: q.price,
       change: q.change, changePct: q.changePct
@@ -584,7 +627,7 @@ export async function synthesize(data) {
   const news = await fetchAllNews();
 
   const V2 = {
-    meta: data.crucix, air, thermal, tSignals, chokepoints, nuke, nukeSignals,
+    meta: data.crucix, air, thermal, tSignals, chokepoints, nuke, nukeFrance, nukeSignals, cyber, fuites,
     airMeta: {
       fallback: Boolean(airFallback),
       liveTotal: sumAirHotspots(liveAirHotspots),
@@ -595,11 +638,11 @@ export async function synthesize(data) {
     },
     sdr: { total: sdrNet.totalReceivers || 0, online: sdrNet.online || 0, zones: sdrZones },
     tg: { posts: tgData.totalPosts || 0, urgent: tgUrgent, topPosts: tgTop },
-    who, fred, energy, bls, treasury, gscpi, defense, noaa, epa, acled, gdelt, space, health, news,
+    who, fred, energy, bls, insee, treasury, gscpi, defense, noaa, epa, acled, gdelt, space, health, news,
     markets, // Live Yahoo Finance market data
     ideas: [], ideasSource: 'disabled',
-    // newsFeed for ticker (merged RSS + GDELT + Telegram)
-    newsFeed: buildNewsFeed(news, gdeltData, tgUrgent, tgTop),
+    // newsFeed for ticker (merged RSS + GDELT + Telegram) — translated to FR
+    newsFeed: await translateFeed(buildNewsFeed(news, gdeltData, tgUrgent, tgTop)),
   };
 
   return V2;

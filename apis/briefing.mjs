@@ -27,6 +27,7 @@ import { briefing as eia } from './sources/eia.mjs';
 import { briefing as gscpi } from './sources/gscpi.mjs';
 import { briefing as usaspending } from './sources/usaspending.mjs';
 import { briefing as comtrade } from './sources/comtrade.mjs';
+import { briefing as insee } from './sources/insee.mjs';
 
 // === Tier 3: Weather, Environment, Technology, Social ===
 import { briefing as noaa } from './sources/noaa.mjs';
@@ -46,6 +47,8 @@ import { briefing as yfinance } from './sources/yfinance.mjs';
 // === Tier 6: Cyber & Infrastructure ===
 import { briefing as cisaKev } from './sources/cisa-kev.mjs';
 import { briefing as cloudflareRadar } from './sources/cloudflare-radar.mjs';
+import { briefing as cyber } from './sources/cyber.mjs';
+import { briefing as bonjourlafuite } from './sources/bonjourlafuite.mjs';
 
 const SOURCE_TIMEOUT_MS = 30_000; // 30s max per individual source
 
@@ -92,6 +95,7 @@ export async function fullBriefing() {
     runSource('GSCPI', gscpi),
     runSource('USAspending', usaspending),
     runSource('Comtrade', comtrade),
+    runSource('INSEE', insee),
 
     // Tier 3: Weather, Environment, Technology, Social
     runSource('NOAA', noaa),
@@ -111,6 +115,8 @@ export async function fullBriefing() {
     // Tier 6: Cyber & Infrastructure
     runSource('CISA-KEV', cisaKev),
     runSource('Cloudflare-Radar', cloudflareRadar),
+    runSource('Cyber', cyber),
+    runSource('BonjourLaFuite', bonjourlafuite),
   ];
 
   // Each runSource has its own 30s timeout, so allSettled will resolve
